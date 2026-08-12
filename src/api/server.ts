@@ -13,15 +13,17 @@ import { registerHotZoneRoutes } from "@/api/routes/hot-zones.js";
 import { registerProjectRoutes } from "@/api/routes/projects.js";
 import { registerScheduleRoutes } from "@/api/routes/schedule.js";
 import { registerStatsAndSwoRoutes } from "@/api/routes/stats.js";
+import { registerUserRoutes } from "@/api/routes/users.js";
 import { registerViolationRoutes } from "@/api/routes/violations.js";
 import { registerVisionRoutes } from "@/api/routes/vision.js";
 import { registerZoneRoutes } from "@/api/routes/zones.js";
+import { initWebSocket } from "@/api/websocket.js";
 import { startCameraScheduler } from "@/camera/camera-scheduler.js";
 import { formatError } from "@/lib/errors.js";
 import { prisma } from "@/lib/prisma.js";
 import { loadModel } from "@/vision/inference.js";
 
-const VERSION = "2.0.0";
+const VERSION = "3.0.0";
 
 /**
  * Builds and configures the Fastify application.
@@ -84,17 +86,21 @@ export async function buildApp(): Promise<ReturnType<typeof Fastify>> {
   await registerViolationRoutes(app);
   await registerVisionRoutes(app);
   await registerStatsAndSwoRoutes(app);
+  await registerUserRoutes(app);
 
   return app;
 }
 
 /**
- * Starts the HTTP server and optional camera scheduler.
+ * Starts the HTTP server, WebSocket layer, and optional camera scheduler.
  */
 async function main(): Promise<void> {
   const app = await buildApp();
   const port = Number(process.env.PORT ?? 3000);
   const host = process.env.HOST ?? "0.0.0.0";
+
+  await app.ready();
+  initWebSocket(app);
 
   let scheduler: ReturnType<typeof startCameraScheduler> | undefined;
 

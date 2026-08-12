@@ -1,0 +1,14 @@
+{
+  "expo": {
+    "name": "Build Guard Foreman",
+    "slug": "build-guard-foreman",
+    "scheme": "buildguard",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "plugins": ["expo-router", "expo-notifications"],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
