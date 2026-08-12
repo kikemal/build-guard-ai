@@ -1,5 +1,15 @@
 # Pilot Site Readiness Checklist
 
+## Dev / Cloud Host Prerequisites (before Docker)
+- [ ] CPU virtualization enabled in BIOS/UEFI (Intel VT-x / AMD-V)
+- [ ] WSL2 + Virtual Machine Platform installed (`wsl --install`)
+- [ ] Docker Desktop installed and `docker info` succeeds
+- [ ] Or: local PostgreSQL running and `DATABASE_URL` points at it
+
+> On this Windows host, Docker Desktop was installed but the Linux engine
+> cannot start until firmware virtualization is enabled. Migrate/seed can
+> still be run against local Postgres (`prisma migrate deploy` + `npm run db:seed`).
+
 ## Hardware
 - [ ] Jetson Orin Nano (or Nano Super) purchased and flashed with JetPack 6
 - [ ] Node.js 20 installed on Jetson (via NodeSource)
@@ -11,10 +21,12 @@
 
 ## Software Setup
 - [ ] Cloud API deployed and accessible via HTTPS
-- [ ] Database migrated to latest schema (`npm run db:migrate`)
+- [x] Database migrated to latest schema (`npx prisma migrate deploy` / `npm run db:migrate`)
 - [ ] Edge node registered: `POST /devices/register`
 - [ ] Device `.env` configured with API keys and camera URLs
 - [ ] `npm run start:edge` running and showing heartbeat logs
+- [x] Local API `/health` returns `status: ok` with DB connected
+- [x] Local API `/metrics` returns Prometheus text
 
 ## Project Configuration
 - [ ] Project created in dashboard

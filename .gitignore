@@ -28,3 +28,6 @@ prisma/migrations/dev.db
 # Logs
 *.log
 logs/
+
+pgdata/
+
