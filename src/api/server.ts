@@ -4,6 +4,7 @@ import cors from "@fastify/cors";
 import jwt from "@fastify/jwt";
 import multipart from "@fastify/multipart";
 import Fastify from "fastify";
+import { resolve } from "node:path";
 import { ZodError } from "zod";
 
 import { registerAuthHook } from "@/api/auth.js";
@@ -11,12 +12,16 @@ import { registerCameraRoutes } from "@/api/routes/cameras.js";
 import { registerHotZoneRoutes } from "@/api/routes/hot-zones.js";
 import { registerProjectRoutes } from "@/api/routes/projects.js";
 import { registerScheduleRoutes } from "@/api/routes/schedule.js";
+import { registerStatsAndSwoRoutes } from "@/api/routes/stats.js";
 import { registerViolationRoutes } from "@/api/routes/violations.js";
+import { registerVisionRoutes } from "@/api/routes/vision.js";
 import { registerZoneRoutes } from "@/api/routes/zones.js";
+import { startCameraScheduler } from "@/camera/camera-scheduler.js";
 import { formatError } from "@/lib/errors.js";
 import { prisma } from "@/lib/prisma.js";
+import { loadModel } from "@/vision/inference.js";
 
-const VERSION = "1.0.0";
+const VERSION = "2.0.0";
 
 /**
  * Builds and configures the Fastify application.
@@ -77,19 +82,37 @@ export async function buildApp(): Promise<ReturnType<typeof Fastify>> {
   await registerHotZoneRoutes(app);
   await registerCameraRoutes(app);
   await registerViolationRoutes(app);
+  await registerVisionRoutes(app);
+  await registerStatsAndSwoRoutes(app);
 
   return app;
 }
 
 /**
- * Starts the HTTP server when this module is the process entrypoint.
+ * Starts the HTTP server and optional camera scheduler.
  */
 async function main(): Promise<void> {
   const app = await buildApp();
   const port = Number(process.env.PORT ?? 3000);
   const host = process.env.HOST ?? "0.0.0.0";
 
+  let scheduler: ReturnType<typeof startCameraScheduler> | undefined;
+
+  if (process.env.ENABLE_CAMERA_SCHEDULER === "true") {
+    try {
+      const modelPath = resolve(
+        process.env.MODEL_PATH ?? "./src/vision/model/yolov8n.onnx"
+      );
+      const session = await loadModel(modelPath);
+      scheduler = startCameraScheduler(prisma, session);
+      app.log.info("Camera scheduler started");
+    } catch (err) {
+      app.log.warn({ err }, "Camera scheduler not started (model missing?)");
+    }
+  }
+
   const shutdown = async (): Promise<void> => {
+    scheduler?.stop();
     await app.close();
     await prisma.$disconnect();
     process.exit(0);

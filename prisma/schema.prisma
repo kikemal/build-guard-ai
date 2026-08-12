@@ -125,6 +125,7 @@ model Violation {
   frameId     String            @map("frame_id")
   taskId      String?           @map("task_id")
   description String
+  notes       String?
   severity    ViolationSeverity @default(WARNING)
   status      ViolationStatus   @default(OPEN)
   swoPath     String?           @map("swo_path")
@@ -153,6 +154,8 @@ model ProjectUser {
   projectId String   @map("project_id")
   clerkId   String   @map("clerk_id")
   role      UserRole
+  phone     String?
+  fcmToken  String?  @map("fcm_token")
   project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
   @@unique([projectId, clerkId])

@@ -25,6 +25,7 @@ export interface UpdateViolationInput {
   status?: ViolationStatus | undefined;
   swoPath?: string | null | undefined;
   resolvedAt?: Date | null | undefined;
+  notes?: string | undefined;
 }
 
 /**
@@ -98,6 +99,7 @@ export async function updateViolation(
       ...(status !== undefined ? { status } : {}),
       ...(input.swoPath !== undefined ? { swoPath: input.swoPath } : {}),
       ...(resolvedAt !== undefined ? { resolvedAt } : {}),
+      ...(input.notes !== undefined ? { notes: input.notes } : {}),
     },
   });
 }
