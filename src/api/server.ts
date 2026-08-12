@@ -3,25 +3,30 @@ import "dotenv/config";
 import cors from "@fastify/cors";
 import jwt from "@fastify/jwt";
 import multipart from "@fastify/multipart";
+import rateLimit from "@fastify/rate-limit";
 import Fastify from "fastify";
 import { resolve } from "node:path";
 import { ZodError } from "zod";
 
 import { registerAuthHook } from "@/api/auth.js";
 import { registerCameraRoutes } from "@/api/routes/cameras.js";
+import { registerDeviceRoutes } from "@/api/routes/devices.js";
 import { registerHotZoneRoutes } from "@/api/routes/hot-zones.js";
+import { registerMonitoringRoutes } from "@/api/routes/monitoring.js";
 import { registerProjectRoutes } from "@/api/routes/projects.js";
+import { registerReportRoutes } from "@/api/routes/reports.js";
 import { registerScheduleRoutes } from "@/api/routes/schedule.js";
 import { registerStatsAndSwoRoutes } from "@/api/routes/stats.js";
+import { registerUserRoutes } from "@/api/routes/users.js";
 import { registerViolationRoutes } from "@/api/routes/violations.js";
 import { registerVisionRoutes } from "@/api/routes/vision.js";
 import { registerZoneRoutes } from "@/api/routes/zones.js";
+import { initWebSocket } from "@/api/websocket.js";
 import { startCameraScheduler } from "@/camera/camera-scheduler.js";
 import { formatError } from "@/lib/errors.js";
 import { prisma } from "@/lib/prisma.js";
+import { startReportScheduler } from "@/reports/report-scheduler.js";
 import { loadModel } from "@/vision/inference.js";
-
-const VERSION = "2.0.0";
 
 /**
  * Builds and configures the Fastify application.
@@ -40,6 +45,11 @@ export async function buildApp(): Promise<ReturnType<typeof Fastify>> {
   });
   await app.register(multipart, {
     limits: { fileSize: 20 * 1024 * 1024 },
+  });
+  await app.register(rateLimit, {
+    max: 100,
+    timeWindow: "1 minute",
+    skipOnError: true,
   });
 
   registerAuthHook(app);
@@ -70,12 +80,7 @@ export async function buildApp(): Promise<ReturnType<typeof Fastify>> {
     });
   });
 
-  app.get("/health", async () => ({
-    status: "ok",
-    version: VERSION,
-    timestamp: new Date().toISOString(),
-  }));
-
+  await registerMonitoringRoutes(app);
   await registerProjectRoutes(app);
   await registerScheduleRoutes(app);
   await registerZoneRoutes(app);
@@ -84,17 +89,24 @@ export async function buildApp(): Promise<ReturnType<typeof Fastify>> {
   await registerViolationRoutes(app);
   await registerVisionRoutes(app);
   await registerStatsAndSwoRoutes(app);
+  await registerUserRoutes(app);
+  await registerDeviceRoutes(app);
+  await registerReportRoutes(app);
 
   return app;
 }
 
 /**
- * Starts the HTTP server and optional camera scheduler.
+ * Starts the HTTP server, WebSocket, report cron, and optional camera scheduler.
  */
 async function main(): Promise<void> {
   const app = await buildApp();
   const port = Number(process.env.PORT ?? 3000);
   const host = process.env.HOST ?? "0.0.0.0";
+
+  await app.ready();
+  initWebSocket(app);
+  const reportTask = startReportScheduler();
 
   let scheduler: ReturnType<typeof startCameraScheduler> | undefined;
 
@@ -112,6 +124,7 @@ async function main(): Promise<void> {
   }
 
   const shutdown = async (): Promise<void> => {
+    reportTask.stop();
     scheduler?.stop();
     await app.close();
     await prisma.$disconnect();

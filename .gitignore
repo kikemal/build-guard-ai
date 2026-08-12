@@ -9,6 +9,11 @@ src/vision/model/*.onnx
 # Next.js
 src/dashboard/.next/
 src/dashboard/out/
+src/dashboard/node_modules/
+
+# Mobile
+src/mobile/node_modules/
+src/mobile/.expo/
 
 # Edge offline DB
 data/

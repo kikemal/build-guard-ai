@@ -24,5 +24,11 @@
     "noEmit": true
   },
   "include": ["src/**/*"],
-  "exclude": ["node_modules", "dist", "src/dashboard/.next", "src/**/*.test.ts"]
+  "exclude": [
+    "node_modules",
+    "dist",
+    "src/dashboard",
+    "src/mobile",
+    "src/**/*.test.ts"
+  ]
 }

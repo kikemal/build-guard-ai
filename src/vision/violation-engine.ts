@@ -5,6 +5,7 @@ import { sendViolationPush } from "@/alerts/push.js";
 import { sendViolationSMS } from "@/alerts/sms.js";
 import { isOnCooldown, startCooldown } from "@/alerts/cooldown.js";
 import { generateSWO } from "@/alerts/swo-generator.js";
+import { emitToProject } from "@/api/websocket.js";
 import { CLASS_TO_TRADE } from "@/vision/model/classes.js";
 import type { Detection } from "@/vision/inference.js";
 
@@ -164,6 +165,24 @@ export async function processViolations(
   const tokens = users.map((u) => u.fcmToken).filter((t): t is string => !!t);
 
   for (const violation of created) {
+    const frame = await db.capturedFrame.findUnique({
+      where: { id: violation.frameId },
+      include: { camera: { include: { zone: true } } },
+    });
+
+    emitToProject(check.projectId, "violation:new", {
+      violation,
+      zone: frame?.camera.zone ?? null,
+      frame: frame
+        ? {
+            id: frame.id,
+            storagePath: frame.storagePath,
+            capturedAt: frame.capturedAt,
+            cameraId: frame.cameraId,
+          }
+        : null,
+    });
+
     if (phones.length > 0) {
       await sendViolationSMS(violation, phones);
     }

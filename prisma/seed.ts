@@ -9,6 +9,8 @@ import { computeHotZones } from "../src/scheduler/hot-zone-engine.js";
  * Seeds a realistic Addis Tower demo project.
  */
 async function main(): Promise<void> {
+  await prisma.report.deleteMany();
+  await prisma.device.deleteMany();
   await prisma.violation.deleteMany();
   await prisma.capturedFrame.deleteMany();
   await prisma.camera.deleteMany();
@@ -18,11 +20,22 @@ async function main(): Promise<void> {
   await prisma.zone.deleteMany();
   await prisma.projectUser.deleteMany();
   await prisma.project.deleteMany();
+  await prisma.orgMember.deleteMany();
+  await prisma.organisation.deleteMany();
 
   const today = startOfDay(new Date());
 
+  const org = await prisma.organisation.create({
+    data: {
+      name: "Default Pilot Org",
+      slug: "default-pilot",
+      plan: "TRIAL",
+    },
+  });
+
   const project = await prisma.project.create({
     data: {
+      orgId: org.id,
       name: "Addis Tower — Block C",
       siteAddress: "Bole Road, Addis Ababa, Ethiopia",
       startDate: subDays(today, 14),

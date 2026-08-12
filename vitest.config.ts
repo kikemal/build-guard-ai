@@ -5,6 +5,11 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["src/**/*.test.ts"],
+    exclude: [
+      "src/dashboard/**",
+      "src/mobile/**",
+      "**/node_modules/**",
+    ],
   },
   resolve: {
     alias: {

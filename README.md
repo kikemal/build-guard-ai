@@ -3,8 +3,8 @@
 > An AI foreman that prevents construction rework before it happens.
 
 Cameras watch the job site. A computer vision model detects what trade is working where.
-If work happens out of sequence, the foreman gets an alert and a Stop Work Order 
-with photo evidence is auto-generated — in seconds, not days.
+If work happens out of sequence, the foreman gets an alert and a Stop Work Order
+with photographic evidence is auto-generated — in seconds, not days.
 
 ---
 
@@ -13,33 +13,82 @@ with photo evidence is auto-generated — in seconds, not days.
 ```bash
 npm install
 cp .env.example .env        # fill in your values
-docker compose up -d        # start PostgreSQL
+docker compose up -d postgres
 npm run db:migrate
 npm run db:seed
 npm run dev                 # API on http://localhost:3000
+npm run dev:dashboard       # UI on http://localhost:3001
 ```
 
-## Build with Cursor AI
+Mobile (optional):
 
-Open `cursor-prompts/` and work through each phase:
+```bash
+npm install --prefix src/mobile
+npm run dev:mobile
+```
 
-| File | Phase | Weeks |
-|---|---|---|
-| `phase-1-backend.md` | API + Schedule Parser + Hot Zone Engine | 1–4 |
-| `phase-2-vision.md` | Camera + YOLO + Violation Engine + Alerts | 5–8 |
-| `phase-3-frontend.md` | Web Dashboard + Mobile App | 9–12 |
-| `phase-4-pilot.md` | Edge Deploy + Offline Mode + Pilot | 13–16 |
+Edge node (Jetson):
 
-See `prompt.md` for full system context.
+```bash
+# After POST /devices/register, set CLOUD_API_URL, CLOUD_API_KEY, PROJECT_ID, DEVICE_ID
+npm run model:download
+npm run build
+npm run start:edge
+```
+
+---
+
+## Production Deploy
+
+```bash
+docker compose up -d --build
+# API:        http://localhost:3000
+# Dashboard:  http://localhost:3001
+# Health:     http://localhost:3000/health
+# Metrics:    http://localhost:3000/metrics
+```
+
+---
+
+## Usage
+
+1. Create a project in the dashboard (`/projects/new`).
+2. Upload a schedule (CSV / XML / JSON) and compute Hot Zones.
+3. Register cameras with RTSP URLs and zone assignments.
+4. Register an edge device (`POST /devices/register`) for on-site Jetson sync.
+5. Foremen install the mobile app and acknowledge violations in real time.
+6. Weekly reports generate Mondays 06:00 (or `POST /projects/:id/reports/generate`).
+
+---
 
 ## Stack
 
-Node.js 20 · TypeScript · Fastify · PostgreSQL · Prisma · ONNX Runtime · 
-Next.js 14 · React Native · Twilio · Firebase · Supabase · NVIDIA Jetson
+Node.js 20 · TypeScript · Fastify · PostgreSQL · Prisma · ONNX Runtime ·
+Next.js 14 · Expo · Twilio · Firebase · Supabase · NVIDIA Jetson
 
 **No Python anywhere.**
+
+---
 
 ## Docs
 
 - [`docs/business-model.md`](docs/business-model.md) — market research, financials, GTM
 - [`docs/quick-reference.md`](docs/quick-reference.md) — one-page cheat sheet
+- [`docs/pilot-checklist.md`](docs/pilot-checklist.md) — site readiness checklist
+- [`cursor-prompts/`](cursor-prompts/) — phased build prompts
+
+---
+
+## FAQ
+
+**Q: Where is the YOLO model?**  
+A: Not in git. Set `MODEL_DOWNLOAD_URL` + checksum, then `npm run model:download`.
+
+**Q: What if the site has no internet?**  
+A: The edge node queues violations in SQLite (`OFFLINE_DB_PATH`) and syncs when `/health` is reachable again.
+
+**Q: How do orgs stay isolated?**  
+A: Projects belong to an `Organisation`. API list/get scope by JWT `orgId` (or the default pilot org in local mode).
+
+**Q: Auth is failing locally.**  
+A: Set `AUTH_DISABLED=true` in `.env` for local development.
