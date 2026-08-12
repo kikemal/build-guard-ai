@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { FastifyInstance } from "fastify";
 
+import { resolveOrgId } from "@/lib/org.js";
 import * as projectsRepo from "@/projects/repository.js";
 
 const createSchema = z.object({
@@ -9,6 +10,7 @@ const createSchema = z.object({
   startDate: z.coerce.date(),
   endDate: z.coerce.date(),
   floorPlanUrl: z.string().url().optional(),
+  orgId: z.string().min(1).optional(),
 });
 
 const updateSchema = z.object({
@@ -20,13 +22,14 @@ const updateSchema = z.object({
 });
 
 /**
- * Registers project CRUD routes.
+ * Registers project CRUD routes with organisation scoping.
  * @param app - Fastify instance
  */
 export async function registerProjectRoutes(app: FastifyInstance): Promise<void> {
   app.post("/projects", async (request, reply) => {
     const body = createSchema.parse(request.body);
-    const project = await projectsRepo.createProject(body);
+    const orgId = body.orgId ?? (await resolveOrgId(request));
+    const project = await projectsRepo.createProject({ ...body, orgId });
     return reply.status(201).send(project);
   });
 
@@ -37,25 +40,31 @@ export async function registerProjectRoutes(app: FastifyInstance): Promise<void>
         limit: z.coerce.number().int().positive().optional(),
       })
       .parse(request.query);
-    const page = await projectsRepo.listProjects(query);
+    const orgId = await resolveOrgId(request);
+    const page = await projectsRepo.listProjects(query, orgId);
     return reply.send(page);
   });
 
   app.get("/projects/:id", async (request, reply) => {
     const { id } = z.object({ id: z.string().min(1) }).parse(request.params);
-    const project = await projectsRepo.getProjectById(id);
+    const orgId = await resolveOrgId(request);
+    const project = await projectsRepo.getProjectById(id, orgId);
     return reply.send(project);
   });
 
   app.patch("/projects/:id", async (request, reply) => {
     const { id } = z.object({ id: z.string().min(1) }).parse(request.params);
     const body = updateSchema.parse(request.body);
+    const orgId = await resolveOrgId(request);
+    await projectsRepo.getProjectById(id, orgId);
     const project = await projectsRepo.updateProject(id, body);
     return reply.send(project);
   });
 
   app.delete("/projects/:id", async (request, reply) => {
     const { id } = z.object({ id: z.string().min(1) }).parse(request.params);
+    const orgId = await resolveOrgId(request);
+    await projectsRepo.getProjectById(id, orgId);
     const project = await projectsRepo.softDeleteProject(id);
     return reply.send(project);
   });

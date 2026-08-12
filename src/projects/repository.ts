@@ -10,6 +10,7 @@ import {
 } from "@/lib/pagination.js";
 
 export interface CreateProjectInput {
+  orgId: string;
   name: string;
   siteAddress: string;
   startDate: Date;
@@ -33,6 +34,7 @@ export interface UpdateProjectInput {
 export async function createProject(input: CreateProjectInput): Promise<Project> {
   return prisma.project.create({
     data: {
+      orgId: input.orgId,
       name: input.name,
       siteAddress: input.siteAddress,
       startDate: input.startDate,
@@ -47,14 +49,19 @@ export async function createProject(input: CreateProjectInput): Promise<Project>
 /**
  * Lists non-deleted projects with cursor pagination.
  * @param params - Cursor page params
+ * @param orgId - Optional organisation scope
  * @returns Page of projects
  */
 export async function listProjects(
-  params: CursorPageParams
+  params: CursorPageParams,
+  orgId?: string
 ): Promise<CursorPageResult<Project>> {
   const { cursor, limit } = normalizeCursorParams(params);
   const rows = await prisma.project.findMany({
-    where: { deletedAt: null },
+    where: {
+      deletedAt: null,
+      ...(orgId !== undefined ? { orgId } : {}),
+    },
     orderBy: { id: "asc" },
     take: limit + 1,
     ...(cursor !== undefined ? { cursor: { id: cursor }, skip: 1 } : {}),
@@ -65,16 +72,24 @@ export async function listProjects(
 /**
  * Gets a project with tasks, zones, and cameras.
  * @param id - Project id
+ * @param orgId - Optional organisation scope (403 if mismatch)
  * @returns Project with relations
- * @throws AppError if not found
+ * @throws AppError if not found or wrong org
  */
-export async function getProjectById(id: string): Promise<
+export async function getProjectById(
+  id: string,
+  orgId?: string
+): Promise<
   Prisma.ProjectGetPayload<{
     include: { tasks: true; zones: true; cameras: true; users: true };
   }>
 > {
   const project = await prisma.project.findFirst({
-    where: { id, deletedAt: null },
+    where: {
+      id,
+      deletedAt: null,
+      ...(orgId !== undefined ? { orgId } : {}),
+    },
     include: {
       tasks: { orderBy: { scheduledStart: "asc" } },
       zones: true,

@@ -9,6 +9,7 @@ datasource db {
 
 model Project {
   id           String        @id @default(cuid())
+  orgId        String        @map("org_id")
   name         String
   siteAddress  String        @map("site_address")
   startDate    DateTime      @map("start_date")
@@ -17,11 +18,14 @@ model Project {
   deletedAt    DateTime?     @map("deleted_at")
   createdAt    DateTime      @default(now()) @map("created_at")
   updatedAt    DateTime      @updatedAt @map("updated_at")
+  organisation Organisation  @relation(fields: [orgId], references: [id], onDelete: Cascade)
   tasks        Task[]
   zones        Zone[]
   cameras      Camera[]
   violations   Violation[]
   users        ProjectUser[]
+  devices      Device[]
+  reports      Report[]
 
   @@map("projects")
 }
@@ -167,4 +171,67 @@ enum UserRole {
   FOREMAN
   SUBCONTRACTOR
   VIEWER
+}
+
+model Organisation {
+  id        String      @id @default(cuid())
+  name      String
+  slug      String      @unique
+  plan      OrgPlan     @default(TRIAL)
+  projects  Project[]
+  members   OrgMember[]
+  createdAt DateTime    @default(now()) @map("created_at")
+  updatedAt DateTime    @updatedAt @map("updated_at")
+
+  @@map("organisations")
+}
+
+enum OrgPlan {
+  TRIAL
+  STARTER
+  PROFESSIONAL
+  ENTERPRISE
+}
+
+model OrgMember {
+  id      String       @id @default(cuid())
+  orgId   String       @map("org_id")
+  clerkId String       @map("clerk_id")
+  role    OrgRole
+  org     Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@unique([orgId, clerkId])
+  @@map("org_members")
+}
+
+enum OrgRole {
+  ADMIN
+  MANAGER
+  VIEWER
+}
+
+model Device {
+  id         String    @id @default(cuid())
+  projectId  String    @map("project_id")
+  label      String
+  apiKey     String    @unique @map("api_key")
+  lastSeenAt DateTime? @map("last_seen_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+  project    Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@map("devices")
+}
+
+model Report {
+  id         String   @id @default(cuid())
+  projectId  String   @map("project_id")
+  weekStart  DateTime @map("week_start") @db.Date
+  weekEnd    DateTime @map("week_end") @db.Date
+  storagePath String  @map("storage_path")
+  createdAt  DateTime @default(now()) @map("created_at")
+  project    Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, weekStart])
+  @@map("reports")
 }

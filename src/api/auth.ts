@@ -1,12 +1,16 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 
 /**
- * Registers JWT auth that skips /health and AUTH_DISABLED mode.
+ * Registers JWT auth that skips health/metrics/device sync routes and AUTH_DISABLED.
  * @param app - Fastify instance
  */
 export function registerAuthHook(app: FastifyInstance): void {
   app.addHook("onRequest", async (request: FastifyRequest, reply: FastifyReply) => {
-    if (request.url === "/health" || request.url.startsWith("/health?")) {
+    const url = request.url.split("?")[0] ?? request.url;
+    if (url === "/health" || url === "/metrics") {
+      return;
+    }
+    if (/^\/devices\/[^/]+\/(config|sync)$/.test(url)) {
       return;
     }
 

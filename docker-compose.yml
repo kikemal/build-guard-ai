@@ -8,15 +8,45 @@ services:
       POSTGRES_DB: construction_enforcement
       POSTGRES_USER: ${DB_USER:-postgres}
       POSTGRES_PASSWORD: ${DB_PASSWORD:-password}
-    ports:
-      - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres}"]
       interval: 10s
       timeout: 5s
       retries: 5
+
+  api:
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${DB_USER:-postgres}:${DB_PASSWORD:-password}@postgres:5432/construction_enforcement
+      PORT: 3000
+      AUTH_DISABLED: ${AUTH_DISABLED:-true}
+      JWT_SECRET: ${JWT_SECRET:-dev-jwt-secret-change-me}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    ports:
+      - "3000:3000"
+    restart: unless-stopped
+    volumes:
+      - model_data:/app/models
+      - app_data:/app/data
+
+  dashboard:
+    build:
+      context: .
+      dockerfile: src/dashboard/Dockerfile
+    environment:
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:3000}
+    ports:
+      - "3001:3000"
+    depends_on:
+      - api
+    restart: unless-stopped
 
   pgadmin:
     image: dpage/pgadmin4:latest
@@ -30,7 +60,9 @@ services:
       postgres:
         condition: service_healthy
     profiles:
-      - tools   # only starts with: docker compose --profile tools up
+      - tools
 
 volumes:
   postgres_data:
+  model_data:
+  app_data:

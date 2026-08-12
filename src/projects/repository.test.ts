@@ -28,6 +28,7 @@ describe("projects repository", () => {
   it("createProject persists via prisma", async () => {
     const created = {
       id: "p1",
+      orgId: "org1",
       name: "Demo",
       siteAddress: "Addr",
       startDate: new Date("2026-01-01"),
@@ -40,6 +41,7 @@ describe("projects repository", () => {
     vi.mocked(prisma.project.create).mockResolvedValue(created);
 
     const result = await projectsRepo.createProject({
+      orgId: "org1",
       name: "Demo",
       siteAddress: "Addr",
       startDate: new Date("2026-01-01"),
@@ -53,6 +55,7 @@ describe("projects repository", () => {
   it("softDeleteProject sets deletedAt", async () => {
     const existing = {
       id: "p1",
+      orgId: "org1",
       name: "Demo",
       siteAddress: "Addr",
       startDate: new Date(),
