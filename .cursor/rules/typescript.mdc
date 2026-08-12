@@ -1,0 +1,39 @@
+---
+description: TypeScript coding style — apply to all .ts and .tsx files
+globs: ["**/*.ts", "**/*.tsx"]
+alwaysApply: true
+---
+
+# TypeScript Rules
+
+## Strictness
+- `"strict": true` in tsconfig. No `any` — use `unknown` and narrow it.
+- No `as` type casts unless absolutely necessary; add a comment explaining why.
+- Prefer `interface` for object shapes, `type` for unions and mapped types.
+
+## Naming
+- Files: `kebab-case.ts`
+- Types/Interfaces: `PascalCase`
+- Functions/variables: `camelCase`
+- Constants: `SCREAMING_SNAKE_CASE`
+- DB model fields: `snake_case` (Prisma convention)
+
+## Functions
+- Prefer named functions over anonymous arrows at the module level.
+- Keep functions under 40 lines. Extract if longer.
+- Always declare return types explicitly on exported functions.
+
+## Imports
+- Use absolute imports with `@/` path alias (configured in tsconfig).
+- Group: 1) Node builtins, 2) third-party, 3) internal — blank line between.
+- No default exports from utility modules. Named exports only.
+
+## Async
+- Always `await` — no floating promises.
+- Use `Promise.all` for parallel independent async calls.
+- Never mix callbacks and promises in the same function.
+
+## Comments
+- JSDoc on every exported function: `@param`, `@returns`, `@throws`.
+- Inline comments only for non-obvious logic.
+- No commented-out code in commits.

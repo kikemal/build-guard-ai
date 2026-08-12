@@ -1,0 +1,25 @@
+node_modules/
+dist/
+.env
+.env.local
+
+# Model file (too large for git — download via npm run model:download)
+src/vision/model/*.onnx
+
+# Next.js
+src/dashboard/.next/
+src/dashboard/out/
+
+# Edge offline DB
+data/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Prisma
+prisma/migrations/dev.db
+
+# Logs
+*.log
+logs/

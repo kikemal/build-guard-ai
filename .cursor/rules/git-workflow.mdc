@@ -1,0 +1,48 @@
+---
+description: Git commit and branching conventions
+globs: ["**/*"]
+alwaysApply: true
+---
+
+# Git Workflow
+
+## Branch Naming
+```
+main          ← production-ready only
+dev           ← integration branch
+feat/<name>   ← new feature
+fix/<name>    ← bug fix
+chore/<name>  ← tooling, deps, config
+```
+
+## Commit Format (Conventional Commits)
+```
+<type>(<scope>): <short description>
+
+[optional body]
+
+[optional footer]
+```
+
+Types: `feat`, `fix`, `chore`, `docs`, `test`, `refactor`, `perf`
+
+Examples:
+```
+feat(scheduler): add Gantt CSV parser with dependency graph builder
+fix(vision): handle null frame when camera stream drops
+chore(deps): upgrade onnxruntime-node to 1.18
+docs(api): add OpenAPI spec for /zones endpoint
+```
+
+## Rules
+- Commits must pass `tsc --noEmit` and `vitest run` before push.
+- One logical change per commit — no "fix stuff" commits.
+- PR description must reference the phase prompt it was built from.
+- Tag releases: `v1-phase1`, `v2-phase2`, etc.
+
+## Phase Milestones
+After completing each phase prompt:
+```bash
+git tag -a v1-phase1 -m "Phase 1 complete: API + schedule parser"
+git push origin --tags
+```

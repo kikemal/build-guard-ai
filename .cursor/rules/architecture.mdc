@@ -1,0 +1,40 @@
+---
+description: Global architecture rules — apply to every file in this repo
+globs: ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.json"]
+alwaysApply: true
+---
+
+# Architecture Rules
+
+## Language
+- **TypeScript only** — no Python, no Bash scripts that could be TS.
+- Node.js 20 LTS. Use native `fetch` (no axios unless streaming).
+- ESM modules everywhere (`"type": "module"` in package.json).
+
+## Backend
+- Fastify 4 for all HTTP routes. No Express.
+- Prisma 5 for all DB access. Never write raw SQL unless inside a `$queryRaw` 
+  with tagged template literals.
+- Zod for all request/response validation — define schemas before route handlers.
+- Group files by **domain** (camera/, vision/, scheduler/) not by type 
+  (controllers/, services/, models/).
+
+## Error Handling
+- All async functions must be wrapped in a Result type or use Fastify's 
+  built-in error handler. Never let unhandled promise rejections reach the top.
+- Errors must include: `code` (snake_case), `message` (human readable), 
+  `context` (optional object).
+
+## No Python
+- Vision inference uses **onnxruntime-node** (TypeScript/JS binding).
+- Frame extraction uses **FFmpeg** via Node.js `child_process` or `fluent-ffmpeg`.
+- Schedule parsing is pure TypeScript.
+- If a library only exists in Python, find the JS/WASM equivalent.
+
+## Testing
+- Vitest for unit tests. Place test files as `*.test.ts` next to the source.
+- At least one test per exported function.
+
+## Environment
+- All secrets via `process.env`. Use `dotenv` only in local dev.
+- Provide `.env.example` with every new env var documented.

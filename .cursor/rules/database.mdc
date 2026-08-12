@@ -1,0 +1,44 @@
+---
+description: Database / Prisma rules — apply when touching schema or DB queries
+globs: ["prisma/**", "src/**/*.ts"]
+alwaysApply: false
+---
+
+# Database Rules
+
+## Prisma
+- All models in `prisma/schema.prisma`.
+- Every model must have: `id` (cuid), `createdAt`, `updatedAt`.
+- Use `@map` to keep DB column names `snake_case` while Prisma fields stay 
+  `camelCase`.
+- Never call `prisma.$disconnect()` in request handlers — only in shutdown hooks.
+
+## Migrations
+- Always run `prisma migrate dev --name <descriptive-name>` after schema changes.
+- Never edit migration files after they are committed.
+- Seed data goes in `prisma/seed.ts`.
+
+## Query Patterns
+- Select only the fields you need — never `findMany` without a `select` or 
+  `include` when the table is large.
+- Paginate with `cursor`-based pagination (not `skip/take`) for large tables.
+- Wrap multi-step writes in `prisma.$transaction([...])`.
+
+## Schema Conventions
+```prisma
+model Project {
+  id          String   @id @default(cuid())
+  name        String
+  siteAddress String   @map("site_address")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  tasks       Task[]
+
+  @@map("projects")
+}
+```
+
+## Security
+- Never expose Prisma client directly to route handlers.
+- Always go through a repository function in `src/<domain>/repository.ts`.
+- Sanitize all user inputs with Zod before they touch the DB.
