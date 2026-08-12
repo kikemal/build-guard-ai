@@ -1,0 +1,62 @@
+import { z } from "zod";
+import type { FastifyInstance } from "fastify";
+
+import * as projectsRepo from "@/projects/repository.js";
+
+const createSchema = z.object({
+  name: z.string().min(1),
+  siteAddress: z.string().min(1),
+  startDate: z.coerce.date(),
+  endDate: z.coerce.date(),
+  floorPlanUrl: z.string().url().optional(),
+});
+
+const updateSchema = z.object({
+  name: z.string().min(1).optional(),
+  siteAddress: z.string().min(1).optional(),
+  startDate: z.coerce.date().optional(),
+  endDate: z.coerce.date().optional(),
+  floorPlanUrl: z.string().url().nullable().optional(),
+});
+
+/**
+ * Registers project CRUD routes.
+ * @param app - Fastify instance
+ */
+export async function registerProjectRoutes(app: FastifyInstance): Promise<void> {
+  app.post("/projects", async (request, reply) => {
+    const body = createSchema.parse(request.body);
+    const project = await projectsRepo.createProject(body);
+    return reply.status(201).send(project);
+  });
+
+  app.get("/projects", async (request, reply) => {
+    const query = z
+      .object({
+        cursor: z.string().optional(),
+        limit: z.coerce.number().int().positive().optional(),
+      })
+      .parse(request.query);
+    const page = await projectsRepo.listProjects(query);
+    return reply.send(page);
+  });
+
+  app.get("/projects/:id", async (request, reply) => {
+    const { id } = z.object({ id: z.string().min(1) }).parse(request.params);
+    const project = await projectsRepo.getProjectById(id);
+    return reply.send(project);
+  });
+
+  app.patch("/projects/:id", async (request, reply) => {
+    const { id } = z.object({ id: z.string().min(1) }).parse(request.params);
+    const body = updateSchema.parse(request.body);
+    const project = await projectsRepo.updateProject(id, body);
+    return reply.send(project);
+  });
+
+  app.delete("/projects/:id", async (request, reply) => {
+    const { id } = z.object({ id: z.string().min(1) }).parse(request.params);
+    const project = await projectsRepo.softDeleteProject(id);
+    return reply.send(project);
+  });
+}

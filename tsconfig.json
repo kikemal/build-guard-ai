@@ -4,6 +4,7 @@
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
     "lib": ["ES2022"],
+    "baseUrl": ".",
     "outDir": "dist",
     "rootDir": "src",
     "strict": true,
@@ -19,8 +20,9 @@
     "resolveJsonModule": true,
     "declaration": true,
     "declarationMap": true,
-    "sourceMap": true
+    "sourceMap": true,
+    "noEmit": true
   },
-  "include": ["src/**/*", "prisma/**/*"],
-  "exclude": ["node_modules", "dist", "src/dashboard/.next"]
+  "include": ["src/**/*"],
+  "exclude": ["node_modules", "dist", "src/dashboard/.next", "src/**/*.test.ts"]
 }

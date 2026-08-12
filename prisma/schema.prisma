@@ -1,0 +1,167 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Project {
+  id           String        @id @default(cuid())
+  name         String
+  siteAddress  String        @map("site_address")
+  startDate    DateTime      @map("start_date")
+  endDate      DateTime      @map("end_date")
+  floorPlanUrl String?       @map("floor_plan_url")
+  deletedAt    DateTime?     @map("deleted_at")
+  createdAt    DateTime      @default(now()) @map("created_at")
+  updatedAt    DateTime      @updatedAt @map("updated_at")
+  tasks        Task[]
+  zones        Zone[]
+  cameras      Camera[]
+  violations   Violation[]
+  users        ProjectUser[]
+
+  @@map("projects")
+}
+
+model Task {
+  id             String           @id @default(cuid())
+  projectId      String           @map("project_id")
+  externalId     String           @map("external_id")
+  name           String
+  tradeType      String           @map("trade_type")
+  scheduledStart DateTime         @map("scheduled_start")
+  scheduledEnd   DateTime         @map("scheduled_end")
+  status         TaskStatus       @default(PENDING)
+  zoneId         String?          @map("zone_id")
+  predecessors   TaskDependency[] @relation("successor")
+  successors     TaskDependency[] @relation("predecessor")
+  project        Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  zone           Zone?            @relation(fields: [zoneId], references: [id])
+  violations     Violation[]
+
+  @@unique([projectId, externalId])
+  @@map("tasks")
+}
+
+enum TaskStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  BLOCKED
+  VIOLATED
+}
+
+model TaskDependency {
+  predecessorId String @map("predecessor_id")
+  successorId   String @map("successor_id")
+  lagHours      Int    @default(0) @map("lag_hours")
+  predecessor   Task   @relation("predecessor", fields: [predecessorId], references: [id], onDelete: Cascade)
+  successor     Task   @relation("successor", fields: [successorId], references: [id], onDelete: Cascade)
+
+  @@id([predecessorId, successorId])
+  @@map("task_dependencies")
+}
+
+model Zone {
+  id        String    @id @default(cuid())
+  projectId String    @map("project_id")
+  name      String
+  x         Float
+  y         Float
+  width     Float
+  height    Float
+  floor     Int       @default(1)
+  project   Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  tasks     Task[]
+  cameras   Camera[]
+  hotZones  HotZone[]
+
+  @@map("zones")
+}
+
+model HotZone {
+  id         String   @id @default(cuid())
+  zoneId     String   @map("zone_id")
+  date       DateTime @db.Date
+  isActive   Boolean  @default(true) @map("is_active")
+  computedAt DateTime @default(now()) @map("computed_at")
+  zone       Zone     @relation(fields: [zoneId], references: [id], onDelete: Cascade)
+
+  @@unique([zoneId, date])
+  @@map("hot_zones")
+}
+
+model Camera {
+  id       String          @id @default(cuid())
+  projectId String         @map("project_id")
+  zoneId   String          @map("zone_id")
+  rtspUrl  String          @map("rtsp_url")
+  label    String
+  isActive Boolean         @default(true) @map("is_active")
+  project  Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  zone     Zone            @relation(fields: [zoneId], references: [id])
+  frames   CapturedFrame[]
+
+  @@map("cameras")
+}
+
+model CapturedFrame {
+  id          String      @id @default(cuid())
+  cameraId    String      @map("camera_id")
+  storagePath String      @map("storage_path")
+  capturedAt  DateTime    @default(now()) @map("captured_at")
+  camera      Camera      @relation(fields: [cameraId], references: [id], onDelete: Cascade)
+  violations  Violation[]
+
+  @@map("captured_frames")
+}
+
+model Violation {
+  id          String            @id @default(cuid())
+  projectId   String            @map("project_id")
+  frameId     String            @map("frame_id")
+  taskId      String?           @map("task_id")
+  description String
+  severity    ViolationSeverity @default(WARNING)
+  status      ViolationStatus   @default(OPEN)
+  swoPath     String?           @map("swo_path")
+  detectedAt  DateTime          @default(now()) @map("detected_at")
+  resolvedAt  DateTime?         @map("resolved_at")
+  project     Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  frame       CapturedFrame     @relation(fields: [frameId], references: [id])
+  task        Task?             @relation(fields: [taskId], references: [id])
+
+  @@map("violations")
+}
+
+enum ViolationSeverity {
+  WARNING
+  CRITICAL
+}
+
+enum ViolationStatus {
+  OPEN
+  ACKNOWLEDGED
+  RESOLVED
+}
+
+model ProjectUser {
+  id        String   @id @default(cuid())
+  projectId String   @map("project_id")
+  clerkId   String   @map("clerk_id")
+  role      UserRole
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, clerkId])
+  @@map("project_users")
+}
+
+enum UserRole {
+  OWNER
+  FOREMAN
+  SUBCONTRACTOR
+  VIEWER
+}
