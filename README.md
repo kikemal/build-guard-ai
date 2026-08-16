@@ -20,6 +20,44 @@ npm run dev                 # API on http://localhost:3000
 npm run dev:dashboard       # UI on http://localhost:3001
 ```
 
+### Always-works demo (no cameras / Twilio required)
+
+```bash
+npm run db:seed             # Addis Tower Demo
+npm run demo                # Potential Sequence Violation + evidence
+# Or open Overview → **Run live demo**
+```
+
+Opens the full loop: schedule → Hot Zone B3 → construction image →
+DemoVisionAdapter detection → SequenceEngine → violation → evidence → confirm/dismiss.
+
+### Camera monitoring (DEMO or live RTSP)
+
+```bash
+# Continuous DEMO video (MediaMTX WebRTC/HLS) — not JPEG polling
+npm run stream:prepare
+npm run stream:demo
+
+npm run dev:dashboard
+# Open → Addis Tower Demo → Cameras / Control Room
+```
+
+Full camera docs: [`docs/camera-setup.md`](docs/camera-setup.md)
+
+---
+
+## Camera architecture
+
+```
+IP Camera / DEMO fixture → RTSP or demo://
+        ├─→ MediaMTX → WebRTC/HLS → Dashboard Live View
+        └─→ AI Worker (1 FPS) → Detection → Sequence Engine → Violation + Evidence
+```
+
+- Browser **never** receives RTSP credentials.
+- DEMO streams are labeled **● DEMO STREAM**.
+- AI sampling defaults to `AI_FRAME_SAMPLE_FPS=1`.
+
 Mobile (optional):
 
 ```bash
@@ -54,7 +92,7 @@ docker compose up -d --build
 
 1. Create a project in the dashboard (`/projects/new`).
 2. Upload a schedule (CSV / XML / JSON) and compute Hot Zones.
-3. Register cameras with RTSP URLs and zone assignments.
+3. Register cameras (DEMO or RTSP) and assign zones — see [`docs/camera-setup.md`](docs/camera-setup.md).
 4. Register an edge device (`POST /devices/register`) for on-site Jetson sync.
 5. Foremen install the mobile app and acknowledge violations in real time.
 6. Weekly reports generate Mondays 06:00 (or `POST /projects/:id/reports/generate`).
@@ -75,6 +113,8 @@ Next.js 14 · Expo · Twilio · Firebase · Supabase · NVIDIA Jetson
 - [`docs/business-model.md`](docs/business-model.md) — market research, financials, GTM
 - [`docs/quick-reference.md`](docs/quick-reference.md) — one-page cheat sheet
 - [`docs/pilot-checklist.md`](docs/pilot-checklist.md) — site readiness checklist
+- [`docs/live-integrations.md`](docs/live-integrations.md) — RTSP, Twilio, Firebase, edge, Docker
+- [`docs/camera-setup.md`](docs/camera-setup.md) — MediaMTX, DEMO mode, camera API, troubleshooting
 - [`cursor-prompts/`](cursor-prompts/) — phased build prompts
 
 ---

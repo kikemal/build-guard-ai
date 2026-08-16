@@ -26,6 +26,7 @@ model Project {
   users        ProjectUser[]
   devices      Device[]
   reports      Report[]
+  media        Media[]
 
   @@map("projects")
 }
@@ -45,6 +46,7 @@ model Task {
   project        Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
   zone           Zone?            @relation(fields: [zoneId], references: [id])
   violations     Violation[]
+  media          Media[]
 
   @@unique([projectId, externalId])
   @@map("tasks")
@@ -52,6 +54,8 @@ model Task {
 
 enum TaskStatus {
   PENDING
+  NOT_STARTED
+  READY
   IN_PROGRESS
   COMPLETED
   BLOCKED
@@ -59,14 +63,21 @@ enum TaskStatus {
 }
 
 model TaskDependency {
-  predecessorId String @map("predecessor_id")
-  successorId   String @map("successor_id")
-  lagHours      Int    @default(0) @map("lag_hours")
-  predecessor   Task   @relation("predecessor", fields: [predecessorId], references: [id], onDelete: Cascade)
-  successor     Task   @relation("successor", fields: [successorId], references: [id], onDelete: Cascade)
+  predecessorId  String         @map("predecessor_id")
+  successorId    String         @map("successor_id")
+  lagHours       Int            @default(0) @map("lag_hours")
+  dependencyType DependencyType @default(FINISH_TO_START) @map("dependency_type")
+  predecessor    Task           @relation("predecessor", fields: [predecessorId], references: [id], onDelete: Cascade)
+  successor      Task           @relation("successor", fields: [successorId], references: [id], onDelete: Cascade)
 
   @@id([predecessorId, successorId])
   @@map("task_dependencies")
+}
+
+enum DependencyType {
+  FINISH_TO_START
+  START_TO_START
+  FINISH_TO_FINISH
 }
 
 model Zone {
@@ -82,6 +93,8 @@ model Zone {
   tasks     Task[]
   cameras   Camera[]
   hotZones  HotZone[]
+  media     Media[]
+  violations Violation[]
 
   @@map("zones")
 }
@@ -99,17 +112,41 @@ model HotZone {
 }
 
 model Camera {
-  id       String          @id @default(cuid())
-  projectId String         @map("project_id")
-  zoneId   String          @map("zone_id")
-  rtspUrl  String          @map("rtsp_url")
-  label    String
-  isActive Boolean         @default(true) @map("is_active")
-  project  Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  zone     Zone            @relation(fields: [zoneId], references: [id])
-  frames   CapturedFrame[]
+  id          String           @id @default(cuid())
+  projectId   String           @map("project_id")
+  zoneId      String           @map("zone_id")
+  rtspUrl     String           @map("rtsp_url")
+  label       String
+  location    String?
+  floor       Int?
+  streamPath  String?          @map("stream_path")
+  status      CameraStatus     @default(UNKNOWN)
+  isActive    Boolean          @default(true) @map("is_active")
+  sourceType  CameraSourceType @default(LIVE) @map("source_type")
+  lastSeenAt  DateTime?        @map("last_seen_at")
+  createdAt   DateTime         @default(now()) @map("created_at")
+  updatedAt   DateTime         @updatedAt @map("updated_at")
+  project     Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  zone        Zone             @relation(fields: [zoneId], references: [id])
+  frames      CapturedFrame[]
 
+  @@unique([projectId, label])
+  @@index([projectId])
+  @@index([zoneId])
+  @@index([status])
   @@map("cameras")
+}
+
+enum CameraStatus {
+  ONLINE
+  OFFLINE
+  UNKNOWN
+  ERROR
+}
+
+enum CameraSourceType {
+  LIVE
+  DEMO
 }
 
 model CapturedFrame {
@@ -123,23 +160,90 @@ model CapturedFrame {
   @@map("captured_frames")
 }
 
-model Violation {
-  id          String            @id @default(cuid())
-  projectId   String            @map("project_id")
-  frameId     String            @map("frame_id")
-  taskId      String?           @map("task_id")
-  description String
-  notes       String?
-  severity    ViolationSeverity @default(WARNING)
-  status      ViolationStatus   @default(OPEN)
-  swoPath     String?           @map("swo_path")
-  detectedAt  DateTime          @default(now()) @map("detected_at")
-  resolvedAt  DateTime?         @map("resolved_at")
-  project     Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  frame       CapturedFrame     @relation(fields: [frameId], references: [id])
-  task        Task?             @relation(fields: [taskId], references: [id])
+model Media {
+  id               String              @id @default(cuid())
+  projectId        String              @map("project_id")
+  zoneId           String?             @map("zone_id")
+  taskId           String?             @map("task_id")
+  filePath         String              @map("file_path")
+  mediaType        String              @map("media_type")
+  capturedAt       DateTime?           @map("captured_at")
+  uploadedAt       DateTime            @default(now()) @map("uploaded_at")
+  processingStatus MediaProcessStatus  @default(UPLOADED) @map("processing_status")
+  project          Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  zone             Zone?               @relation(fields: [zoneId], references: [id])
+  task             Task?               @relation(fields: [taskId], references: [id])
+  detections       Detection[]
+  violations       Violation[]
 
+  @@index([projectId])
+  @@index([zoneId])
+  @@index([processingStatus])
+  @@map("media")
+}
+
+enum MediaProcessStatus {
+  UPLOADED
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+model Detection {
+  id         String   @id @default(cuid())
+  mediaId    String   @map("media_id")
+  className  String   @map("class_name")
+  confidence Float
+  x1         Float
+  y1         Float
+  x2         Float
+  y2         Float
+  createdAt  DateTime @default(now()) @map("created_at")
+  media      Media    @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+
+  @@index([mediaId])
+  @@map("detections")
+}
+
+model Violation {
+  id            String             @id @default(cuid())
+  projectId     String             @map("project_id")
+  frameId       String             @map("frame_id")
+  mediaId       String?            @map("media_id")
+  zoneId        String?            @map("zone_id")
+  taskId        String?            @map("task_id")
+  description   String
+  notes         String?
+  expectedWork  String?            @map("expected_work")
+  detectedWork  String?            @map("detected_work")
+  reason        String?
+  confidence    Float?
+  violationType ViolationType      @default(OUT_OF_SEQUENCE) @map("violation_type")
+  severity      ViolationSeverity  @default(WARNING)
+  status        ViolationStatus    @default(OPEN)
+  swoPath       String?            @map("swo_path")
+  evidencePath  String?            @map("evidence_path")
+  detectedAt    DateTime           @default(now()) @map("detected_at")
+  reviewedAt    DateTime?          @map("reviewed_at")
+  resolvedAt    DateTime?          @map("resolved_at")
+  project       Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  frame         CapturedFrame      @relation(fields: [frameId], references: [id])
+  media         Media?             @relation(fields: [mediaId], references: [id])
+  zone          Zone?              @relation(fields: [zoneId], references: [id])
+  task          Task?              @relation(fields: [taskId], references: [id])
+
+  @@index([projectId])
+  @@index([zoneId])
+  @@index([status])
+  @@index([detectedAt])
   @@map("violations")
+}
+
+enum ViolationType {
+  OUT_OF_SEQUENCE
+  BLOCKED_TASK
+  UNAUTHORIZED_WORK
+  UNKNOWN_ACTIVITY
 }
 
 enum ViolationSeverity {
@@ -149,7 +253,9 @@ enum ViolationSeverity {
 
 enum ViolationStatus {
   OPEN
+  REVIEWING
   ACKNOWLEDGED
+  DISMISSED
   RESOLVED
 }
 

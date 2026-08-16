@@ -1,4 +1,5 @@
 import type {
+  CapturedFrame,
   Violation,
   ViolationSeverity,
   ViolationStatus,
@@ -13,6 +14,10 @@ import {
   type CursorPageResult,
 } from "@/lib/pagination.js";
 import { getProjectById } from "@/projects/repository.js";
+
+export type ViolationWithFrame = Violation & {
+  frame: CapturedFrame;
+};
 
 export interface ListViolationsFilter extends CursorPageParams {
   status?: ViolationStatus | undefined;
@@ -37,7 +42,7 @@ export interface UpdateViolationInput {
 export async function listViolations(
   projectId: string,
   filter: ListViolationsFilter
-): Promise<CursorPageResult<Violation>> {
+): Promise<CursorPageResult<ViolationWithFrame>> {
   await getProjectById(projectId);
   const { cursor, limit } = normalizeCursorParams(filter);
 
@@ -55,7 +60,8 @@ export async function listViolations(
           }
         : {}),
     },
-    orderBy: { id: "asc" },
+    include: { frame: true },
+    orderBy: { detectedAt: "desc" },
     take: limit + 1,
     ...(cursor !== undefined ? { cursor: { id: cursor }, skip: 1 } : {}),
   });

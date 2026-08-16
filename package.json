@@ -20,6 +20,10 @@
     "db:push": "prisma db push",
     "db:seed": "tsx prisma/seed.ts",
     "db:studio": "prisma studio",
+    "setup:live": "tsx src/scripts/configure-live.ts",
+    "demo": "tsx src/scripts/run-demo-cli.ts",
+    "stream:prepare": "tsx src/scripts/prepare-demo-stream.ts",
+    "stream:demo": "tsx src/scripts/start-demo-stream.ts",
     "model:download": "tsx src/vision/model/download-model.ts",
     "lint": "tsc --noEmit"
   },

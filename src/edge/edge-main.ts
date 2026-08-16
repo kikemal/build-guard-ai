@@ -34,6 +34,10 @@ export async function startEdgeNode(): Promise<void> {
     throw new Error("CLOUD_API_KEY, PROJECT_ID, and DEVICE_ID are required");
   }
 
+  const cloudApiKey: string = apiKey;
+  const cloudProjectId: string = projectId;
+  const cloudDeviceId: string = deviceId;
+
   console.info("[edge] loading ONNX model", modelPath);
   const session = await loadModel(modelPath);
 
@@ -44,17 +48,26 @@ export async function startEdgeNode(): Promise<void> {
   console.info(`[edge] cloud reachable=${online}`);
 
   let config: DeviceConfig = { cameras: [], hotZones: [] };
-  if (online) {
-    const response = await fetch(`${cloudUrl}/devices/${deviceId}/config`, {
-      headers: { "x-device-api-key": apiKey },
+
+  async function refreshConfig(): Promise<void> {
+    if (!(await isCloudReachable(cloudUrl))) return;
+    const response = await fetch(`${cloudUrl}/devices/${cloudDeviceId}/config`, {
+      headers: { "x-device-api-key": cloudApiKey },
     });
     if (response.ok) {
       config = (await response.json()) as DeviceConfig;
-      console.info(`[edge] loaded ${config.cameras.length} cameras from cloud`);
+      console.info(`[edge] refreshed ${config.cameras.length} cameras from cloud`);
     }
   }
 
-  startSyncWorker(offlineDb, cloudUrl, apiKey, deviceId);
+  if (online) {
+    await refreshConfig();
+  }
+
+  startSyncWorker(offlineDb, cloudUrl, cloudApiKey, cloudDeviceId);
+  setInterval(() => {
+    void refreshConfig();
+  }, 5 * 60 * 1000);
 
   setInterval(() => {
     void (async () => {
@@ -67,7 +80,7 @@ export async function startEdgeNode(): Promise<void> {
 
           const hot = config.hotZones.find((h) => h.zoneId === camera.zoneId);
           const payload = {
-            projectId,
+            projectId: cloudProjectId,
             cameraId: camera.id,
             zoneId: camera.zoneId,
             detections: tradeHits,
@@ -77,14 +90,17 @@ export async function startEdgeNode(): Promise<void> {
           };
 
           if (await isCloudReachable(cloudUrl)) {
-            const syncRes = await fetch(`${cloudUrl}/devices/${deviceId}/sync`, {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-                "x-device-api-key": apiKey,
-              },
-              body: JSON.stringify({ violations: [payload] }),
-            });
+            const syncRes = await fetch(
+              `${cloudUrl}/devices/${cloudDeviceId}/sync`,
+              {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                  "x-device-api-key": cloudApiKey,
+                },
+                body: JSON.stringify({ violations: [payload] }),
+              }
+            );
             if (!syncRes.ok) {
               enqueue(offlineDb, payload);
             }

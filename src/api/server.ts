@@ -10,13 +10,17 @@ import { ZodError } from "zod";
 
 import { registerAuthHook } from "@/api/auth.js";
 import { registerCameraRoutes } from "@/api/routes/cameras.js";
+import { registerDashboardRoutes } from "@/api/routes/dashboard.js";
+import { registerDemoRoutes } from "@/api/routes/demo.js";
 import { registerDeviceRoutes } from "@/api/routes/devices.js";
 import { registerHotZoneRoutes } from "@/api/routes/hot-zones.js";
+import { registerMediaRoutes } from "@/api/routes/media.js";
 import { registerMonitoringRoutes } from "@/api/routes/monitoring.js";
 import { registerProjectRoutes } from "@/api/routes/projects.js";
 import { registerReportRoutes } from "@/api/routes/reports.js";
 import { registerScheduleRoutes } from "@/api/routes/schedule.js";
 import { registerStatsAndSwoRoutes } from "@/api/routes/stats.js";
+import { registerStreamRoutes } from "@/api/routes/streams.js";
 import { registerUserRoutes } from "@/api/routes/users.js";
 import { registerViolationRoutes } from "@/api/routes/violations.js";
 import { registerVisionRoutes } from "@/api/routes/vision.js";
@@ -46,10 +50,28 @@ export async function buildApp(): Promise<ReturnType<typeof Fastify>> {
   await app.register(multipart, {
     limits: { fileSize: 20 * 1024 * 1024 },
   });
+  const rateLimitMax = Number.parseInt(
+    process.env.RATE_LIMIT_MAX ??
+      (process.env.AUTH_DISABLED === "true" ? "2000" : "300"),
+    10
+  );
+
   await app.register(rateLimit, {
-    max: 100,
+    max: Number.isFinite(rateLimitMax) && rateLimitMax > 0 ? rateLimitMax : 300,
     timeWindow: "1 minute",
     skipOnError: true,
+    // HLS playlists/segments and static media are high-frequency and must not
+    // share the JSON API budget (was causing dashboard 429s during live view).
+    allowList: (request) => {
+      const url = request.url.split("?")[0] ?? request.url;
+      return (
+        url === "/" ||
+        url === "/health" ||
+        url === "/metrics" ||
+        url.startsWith("/streams/") ||
+        url.startsWith("/media/")
+      );
+    },
   });
 
   registerAuthHook(app);
@@ -81,11 +103,15 @@ export async function buildApp(): Promise<ReturnType<typeof Fastify>> {
   });
 
   await registerMonitoringRoutes(app);
+  await registerDemoRoutes(app);
+  await registerMediaRoutes(app);
+  await registerDashboardRoutes(app);
   await registerProjectRoutes(app);
   await registerScheduleRoutes(app);
   await registerZoneRoutes(app);
   await registerHotZoneRoutes(app);
   await registerCameraRoutes(app);
+  await registerStreamRoutes(app);
   await registerViolationRoutes(app);
   await registerVisionRoutes(app);
   await registerStatsAndSwoRoutes(app);

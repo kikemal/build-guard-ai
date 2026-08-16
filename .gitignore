@@ -2,6 +2,7 @@ node_modules/
 dist/
 .env
 .env.local
+.env.edge
 
 # Model file (too large for git — download via npm run model:download)
 src/vision/model/*.onnx
@@ -15,8 +16,10 @@ src/dashboard/node_modules/
 src/mobile/node_modules/
 src/mobile/.expo/
 
-# Edge offline DB
 data/
+
+# Native MediaMTX binary (optional; download separately for WebRTC)
+tools/mediamtx/
 
 # OS
 .DS_Store
@@ -30,4 +33,7 @@ prisma/migrations/dev.db
 logs/
 
 pgdata/
+
+# Native MediaMTX binary (downloaded by npm run stream:demo)
+tools/mediamtx/
 

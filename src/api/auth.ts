@@ -7,7 +7,28 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 export function registerAuthHook(app: FastifyInstance): void {
   app.addHook("onRequest", async (request: FastifyRequest, reply: FastifyReply) => {
     const url = request.url.split("?")[0] ?? request.url;
-    if (url === "/health" || url === "/metrics") {
+    if (url === "/" || url === "/health" || url === "/metrics") {
+      return;
+    }
+    if (url.startsWith("/media/")) {
+      return;
+    }
+    if (url.startsWith("/streams/")) {
+      return;
+    }
+    if (url === "/demo/run" || url === "/demo/reset") {
+      return;
+    }
+    if (/^\/projects\/[^/]+\/demo\/(run|reset)$/.test(url)) {
+      return;
+    }
+    if (/^\/projects\/[^/]+\/violations\/[^/]+\/evidence$/.test(url)) {
+      return;
+    }
+    if (/^\/projects\/[^/]+\/dashboard$/.test(url)) {
+      return;
+    }
+    if (/^\/projects\/[^/]+\/hot-zone$/.test(url)) {
       return;
     }
     if (/^\/devices\/[^/]+\/(config|sync)$/.test(url)) {

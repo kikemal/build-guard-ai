@@ -52,6 +52,55 @@ export async function registerStatsAndSwoRoutes(
     }
   );
 
+  app.post(
+    "/projects/:id/violations/:vId/confirm",
+    async (request, reply) => {
+      const params = z
+        .object({ id: z.string().min(1), vId: z.string().min(1) })
+        .parse(request.params);
+      const violation = await prisma.violation.updateMany({
+        where: { id: params.vId, projectId: params.id },
+        data: { status: "ACKNOWLEDGED", reviewedAt: new Date() },
+      });
+      if (violation.count === 0) {
+        throw new AppError("violation_not_found", "Violation not found", 404);
+      }
+      const updated = await prisma.violation.findUniqueOrThrow({
+        where: { id: params.vId },
+      });
+      return reply.send({
+        ...updated,
+        displayStatus: "CONFIRMED",
+      });
+    }
+  );
+
+  app.post(
+    "/projects/:id/violations/:vId/dismiss",
+    async (request, reply) => {
+      const params = z
+        .object({ id: z.string().min(1), vId: z.string().min(1) })
+        .parse(request.params);
+      const body = z
+        .object({ notes: z.string().optional() })
+        .parse(request.body ?? {});
+      const result = await prisma.violation.updateMany({
+        where: { id: params.vId, projectId: params.id },
+        data: {
+          status: "DISMISSED",
+          reviewedAt: new Date(),
+          ...(body.notes !== undefined ? { notes: body.notes } : {}),
+        },
+      });
+      if (result.count === 0) {
+        throw new AppError("violation_not_found", "Violation not found", 404);
+      }
+      return reply.send(
+        await prisma.violation.findUniqueOrThrow({ where: { id: params.vId } })
+      );
+    }
+  );
+
   app.get("/projects/:id/stats", async (request, reply) => {
     const { id } = z.object({ id: z.string().min(1) }).parse(request.params);
     await getProjectById(id);

@@ -69,28 +69,53 @@ export function GanttView({ tasks }: { tasks: Task[] }) {
   if (tasks.length === 0) {
     return <p className="text-sm text-[var(--text-muted)]">No tasks loaded.</p>;
   }
+
+  const starts = tasks.map((t) => new Date(t.scheduledStart).getTime());
+  const ends = tasks.map((t) => new Date(t.scheduledEnd).getTime());
+  const min = Math.min(...starts);
+  const max = Math.max(...ends);
+  const span = Math.max(max - min, 1);
+
+  const statusColor: Record<string, string> = {
+    COMPLETED: "bg-emerald-500/80",
+    IN_PROGRESS: "bg-amber-400",
+    PENDING: "bg-slate-500/70",
+  };
+
   return (
-    <ul className="space-y-2">
-      {tasks.map((task) => (
-        <li
-          key={task.id}
-          className="rounded border border-[var(--bg-border)] bg-[var(--bg-surface)] px-3 py-2"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="font-mono text-xs text-[var(--accent)]">
-              {task.externalId}
-            </span>
-            <span className="font-mono text-[10px] text-[var(--text-muted)]">
-              {task.status}
-            </span>
+    <div className="space-y-3 rounded-xl border border-[var(--bg-border)] bg-[var(--bg-surface)] p-4">
+      <div className="mb-2 flex items-center justify-between text-xs text-[var(--text-muted)]">
+        <span>Sequence timeline</span>
+        <span className="font-mono">
+          {new Date(min).toLocaleDateString()} → {new Date(max).toLocaleDateString()}
+        </span>
+      </div>
+      {tasks.map((task) => {
+        const start = new Date(task.scheduledStart).getTime();
+        const end = new Date(task.scheduledEnd).getTime();
+        const left = ((start - min) / span) * 100;
+        const width = Math.max(((end - start) / span) * 100, 2);
+        return (
+          <div key={task.id} className="grid gap-2 sm:grid-cols-[160px_1fr]">
+            <div>
+              <div className="font-mono text-[10px] text-[var(--accent)]">
+                {task.externalId}
+              </div>
+              <div className="truncate text-sm">{task.name}</div>
+              <div className="font-mono text-[10px] text-[var(--text-muted)]">
+                {task.tradeType} · {task.status}
+              </div>
+            </div>
+            <div className="relative h-8 rounded bg-[#0d1016]">
+              <div
+                className={`absolute top-1 h-6 rounded ${statusColor[task.status] ?? "bg-slate-500"}`}
+                style={{ left: `${left}%`, width: `${width}%` }}
+                title={`${task.name}`}
+              />
+            </div>
           </div>
-          <div className="mt-1 text-sm">{task.name}</div>
-          <div className="mt-1 font-mono text-[10px] text-[var(--text-muted)]">
-            {task.tradeType} · {new Date(task.scheduledStart).toLocaleDateString()} →{" "}
-            {new Date(task.scheduledEnd).toLocaleDateString()}
-          </div>
-        </li>
-      ))}
-    </ul>
+        );
+      })}
+    </div>
   );
 }

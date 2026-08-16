@@ -6,12 +6,14 @@ import { prisma } from "../src/lib/prisma.js";
 import { computeHotZones } from "../src/scheduler/hot-zone-engine.js";
 
 /**
- * Seeds a realistic Addis Tower demo project.
+ * Seeds Addis Tower Demo for the hackathon MVP workflow.
  */
 async function main(): Promise<void> {
+  await prisma.detection.deleteMany();
   await prisma.report.deleteMany();
   await prisma.device.deleteMany();
   await prisma.violation.deleteMany();
+  await prisma.media.deleteMany();
   await prisma.capturedFrame.deleteMany();
   await prisma.camera.deleteMany();
   await prisma.hotZone.deleteMany();
@@ -36,45 +38,57 @@ async function main(): Promise<void> {
   const project = await prisma.project.create({
     data: {
       orgId: org.id,
-      name: "Addis Tower — Block C",
+      name: "Addis Tower Demo",
       siteAddress: "Bole Road, Addis Ababa, Ethiopia",
       startDate: subDays(today, 14),
       endDate: addDays(today, 60),
+      floorPlanUrl: "/demo/floor-plan.png",
     },
   });
 
-  const [zoneEast, zoneWest, zoneCore] = await Promise.all([
+  const [zoneA1, zoneB3, zoneC2, zoneD4] = await Promise.all([
     prisma.zone.create({
       data: {
         projectId: project.id,
-        name: "Ground Floor East",
-        x: 50,
-        y: 0,
-        width: 50,
-        height: 50,
-        floor: 1,
-      },
-    }),
-    prisma.zone.create({
-      data: {
-        projectId: project.id,
-        name: "Ground Floor West",
+        name: "A1",
         x: 0,
         y: 0,
-        width: 50,
+        width: 33,
         height: 50,
-        floor: 1,
+        floor: 4,
       },
     }),
     prisma.zone.create({
       data: {
         projectId: project.id,
-        name: "Level 1 Core",
-        x: 25,
-        y: 25,
+        name: "B3",
+        x: 33,
+        y: 0,
+        width: 34,
+        height: 50,
+        floor: 4,
+      },
+    }),
+    prisma.zone.create({
+      data: {
+        projectId: project.id,
+        name: "C2",
+        x: 67,
+        y: 0,
+        width: 33,
+        height: 50,
+        floor: 4,
+      },
+    }),
+    prisma.zone.create({
+      data: {
+        projectId: project.id,
+        name: "D4",
+        x: 0,
+        y: 50,
         width: 50,
         height: 50,
-        floor: 2,
+        floor: 4,
       },
     }),
   ]);
@@ -82,88 +96,67 @@ async function main(): Promise<void> {
   const taskDefs = [
     {
       externalId: "T001",
-      name: "Site Clearance",
-      tradeType: "CIVIL",
-      start: subDays(today, 14),
-      end: subDays(today, 10),
+      name: "Electrical Rough-In",
+      tradeType: "ELECTRICAL",
+      start: subDays(today, 10),
+      end: subDays(today, 3),
       status: "COMPLETED" as const,
-      zoneId: zoneWest.id,
+      zoneId: zoneB3.id,
       preds: [] as string[],
     },
     {
       externalId: "T002",
-      name: "Foundation Excavation",
-      tradeType: "CIVIL",
-      start: subDays(today, 10),
-      end: subDays(today, 6),
+      name: "Plumbing Rough-In",
+      tradeType: "PLUMBING",
+      start: subDays(today, 8),
+      end: subDays(today, 2),
       status: "COMPLETED" as const,
-      zoneId: zoneWest.id,
-      preds: ["T001"],
+      zoneId: zoneB3.id,
+      preds: [] as string[],
     },
     {
       externalId: "T003",
-      name: "Rebar Installation",
-      tradeType: "CONCRETE",
-      start: subDays(today, 6),
-      end: subDays(today, 3),
-      status: "COMPLETED" as const,
-      zoneId: zoneEast.id,
-      preds: ["T002"],
+      name: "Electrical Inspection",
+      tradeType: "ELECTRICAL",
+      start: subDays(today, 1),
+      end: addDays(today, 1),
+      status: "READY" as const,
+      zoneId: zoneB3.id,
+      preds: ["T001"],
     },
     {
       externalId: "T004",
-      name: "Foundation Pour",
-      tradeType: "CONCRETE",
-      start: subDays(today, 3),
-      end: subDays(today, 1),
-      status: "COMPLETED" as const,
-      zoneId: zoneEast.id,
+      name: "Drywall Installation",
+      tradeType: "DRYWALL",
+      start: addDays(today, 1),
+      end: addDays(today, 5),
+      status: "BLOCKED" as const,
+      zoneId: zoneB3.id,
       preds: ["T003"],
     },
     {
       externalId: "T005",
-      name: "Ground Floor Slab",
-      tradeType: "CONCRETE",
-      start: subDays(today, 1),
-      end: addDays(today, 2),
-      status: "IN_PROGRESS" as const,
-      zoneId: zoneEast.id,
+      name: "Painting",
+      tradeType: "PAINTING",
+      start: addDays(today, 5),
+      end: addDays(today, 8),
+      status: "BLOCKED" as const,
+      zoneId: zoneB3.id,
       preds: ["T004"],
     },
     {
       externalId: "T006",
-      name: "Electrical Conduit — GF",
-      tradeType: "ELECTRICAL",
-      start: addDays(today, 2),
-      end: addDays(today, 6),
-      status: "PENDING" as const,
-      zoneId: zoneEast.id,
-      preds: ["T005"],
-    },
-    {
-      externalId: "T007",
-      name: "Plumbing Rough-In — GF",
+      name: "Plumbing Rough-In C2",
       tradeType: "PLUMBING",
-      start: addDays(today, 2),
-      end: addDays(today, 6),
-      status: "PENDING" as const,
-      zoneId: zoneWest.id,
-      preds: ["T005"],
-    },
-    {
-      externalId: "T008",
-      name: "Wall Framing",
-      tradeType: "CARPENTRY",
-      start: addDays(today, 6),
-      end: addDays(today, 12),
-      status: "PENDING" as const,
-      zoneId: zoneCore.id,
-      preds: ["T006", "T007"],
+      start: subDays(today, 1),
+      end: addDays(today, 2),
+      status: "IN_PROGRESS" as const,
+      zoneId: zoneC2.id,
+      preds: [] as string[],
     },
   ];
 
   const idByExternal = new Map<string, string>();
-
   for (const def of taskDefs) {
     const task = await prisma.task.create({
       data: {
@@ -186,7 +179,11 @@ async function main(): Promise<void> {
       const successorId = idByExternal.get(def.externalId);
       if (!predecessorId || !successorId) continue;
       await prisma.taskDependency.create({
-        data: { predecessorId, successorId },
+        data: {
+          predecessorId,
+          successorId,
+          dependencyType: "FINISH_TO_START",
+        },
       });
     }
   }
@@ -195,15 +192,29 @@ async function main(): Promise<void> {
     data: [
       {
         projectId: project.id,
-        zoneId: zoneEast.id,
-        rtspUrl: "rtsp://192.168.1.10:554/stream1",
-        label: "GF-East Cam 1",
+        zoneId: zoneB3.id,
+        rtspUrl: "demo://fixtures/demo/violation-drywall.jpg",
+        label: "Camera 01",
+        location: "Floor 4 — Hot Zone B3",
+        floor: 4,
+        streamPath: "cam-b3",
+        sourceType: "DEMO",
+        status: "ONLINE",
+        isActive: true,
+        lastSeenAt: new Date(),
       },
       {
         projectId: project.id,
-        zoneId: zoneEast.id,
-        rtspUrl: "rtsp://192.168.1.11:554/stream1",
-        label: "GF-East Cam 2",
+        zoneId: zoneC2.id,
+        rtspUrl: "demo://fixtures/demo/electrical-early.jpg",
+        label: "Camera 02",
+        location: "Floor 4 — Zone C2",
+        floor: 4,
+        streamPath: "cam-c2",
+        sourceType: "DEMO",
+        status: "ONLINE",
+        isActive: true,
+        lastSeenAt: new Date(),
       },
     ],
   });
@@ -213,12 +224,15 @@ async function main(): Promise<void> {
       projectId: project.id,
       clerkId: "user_foreman_seed",
       role: "FOREMAN",
+      phone: process.env.FOREMAN_PHONE ?? null,
+      fcmToken: process.env.FOREMAN_FCM_TOKEN ?? null,
     },
   });
 
   const hot = await computeHotZones(project.id, today, prisma);
 
-  console.log(`Seeded project ${project.id}`);
+  console.log(`Seeded project ${project.id} (Addis Tower Demo)`);
+  console.log(`Zones: A1=${zoneA1.id} B3=${zoneB3.id} C2=${zoneC2.id} D4=${zoneD4.id}`);
   console.log(
     `Hot zones today: ${hot.zones.filter((z) => z.isHot).map((z) => z.zoneName).join(", ") || "(none)"}`
   );

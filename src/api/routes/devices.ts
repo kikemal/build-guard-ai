@@ -3,9 +3,9 @@ import { z } from "zod";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { startOfDay } from "date-fns";
 
+import { notifyViolationRecipients } from "@/alerts/notify.js";
 import { AppError } from "@/lib/errors.js";
 import { prisma } from "@/lib/prisma.js";
-import { emitToProject } from "@/api/websocket.js";
 
 /**
  * Authenticates a device via x-device-api-key header.
@@ -154,11 +154,13 @@ export async function registerDeviceRoutes(app: FastifyInstance): Promise<void> 
           },
         });
 
-        emitToProject(device.projectId, "violation:new", {
+        await notifyViolationRecipients(
+          prisma,
+          device.projectId,
           violation,
-          zone: camera.zone,
-          frame,
-        });
+          camera.zone,
+          frame
+        );
         accepted += 1;
       } catch {
         rejected += 1;

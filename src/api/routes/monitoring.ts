@@ -12,6 +12,20 @@ export const APP_VERSION = "4.0.0";
 export async function registerMonitoringRoutes(
   app: FastifyInstance
 ): Promise<void> {
+  app.get("/", async (_request, reply) => {
+    return reply.send({
+      name: "construction-enforcement",
+      version: APP_VERSION,
+      message: "API is running. Open the dashboard at http://localhost:3001",
+      links: {
+        health: "/health",
+        metrics: "/metrics",
+        projects: "/projects",
+        dashboard: "http://localhost:3001",
+      },
+    });
+  });
+
   app.get("/health", async (_request, reply) => {
     let dbStatus: "ok" | "error" = "ok";
     try {

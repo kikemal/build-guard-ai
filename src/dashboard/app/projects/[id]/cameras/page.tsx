@@ -2,103 +2,84 @@
 
 import { useParams } from "next/navigation";
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 
+import { AddCameraModal } from "@/components/camera/AddCameraModal";
 import { CameraGrid } from "@/components/camera/CameraGrid";
-import { PageHeader } from "@/components/shared/PageHeader";
-import { useProject } from "@/hooks/useProject";
+import type { Camera } from "@/lib/api-client";
 import { apiFetch } from "@/lib/api-client";
+import { useProject } from "@/hooks/useProject";
 
 export default function CamerasPage() {
   const params = useParams<{ id: string }>();
-  const { data: project, refetch } = useProject(params.id);
+  const projectId = params.id;
+  const { data: project, refetch: refetchProject } = useProject(projectId);
   const [open, setOpen] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
-  async function addCamera(formData: FormData) {
-    setError(null);
-    try {
-      await apiFetch(`/projects/${params.id}/cameras`, {
-        method: "POST",
-        body: JSON.stringify({
-          label: String(formData.get("label") ?? ""),
-          rtspUrl: String(formData.get("rtspUrl") ?? ""),
-          zoneId: String(formData.get("zoneId") ?? ""),
-        }),
-      });
-      setOpen(false);
-      await refetch();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed");
-    }
+  const {
+    data: cameraPage,
+    refetch,
+    isLoading,
+  } = useQuery({
+    queryKey: ["cameras", projectId],
+    queryFn: () =>
+      apiFetch<{ items: Camera[] }>(`/projects/${projectId}/cameras`),
+    enabled: Boolean(projectId),
+  });
+
+  async function refresh() {
+    await Promise.all([refetch(), refetchProject()]);
   }
 
   return (
-    <div>
-      <PageHeader
-        title="Cameras"
-        subtitle="Live frames poll every 10s"
-        actions={
-          <button
-            type="button"
-            onClick={() => setOpen(true)}
-            className="rounded bg-[var(--accent)] px-3 py-2 text-sm font-medium text-black"
-          >
-            Add Camera
-          </button>
-        }
-      />
-      <CameraGrid projectId={params.id} cameras={project?.cameras ?? []} />
-
-      {open ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-          <form
-            action={addCamera}
-            className="w-full max-w-md space-y-3 rounded-md border border-[var(--bg-border)] bg-[var(--bg-surface)] p-5"
-          >
-            <h2 className="text-lg font-semibold">Register camera</h2>
-            <input
-              name="label"
-              placeholder="Label"
-              required
-              className="w-full rounded border border-[var(--bg-border)] bg-[var(--bg-base)] px-3 py-2"
-            />
-            <input
-              name="rtspUrl"
-              placeholder="rtsp://..."
-              required
-              className="w-full rounded border border-[var(--bg-border)] bg-[var(--bg-base)] px-3 py-2"
-            />
-            <select
-              name="zoneId"
-              required
-              className="w-full rounded border border-[var(--bg-border)] bg-[var(--bg-base)] px-3 py-2"
-            >
-              <option value="">Select zone</option>
-              {(project?.zones ?? []).map((z) => (
-                <option key={z.id} value={z.id}>
-                  {z.name}
-                </option>
-              ))}
-            </select>
-            {error ? <p className="text-sm text-[var(--violation)]">{error}</p> : null}
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                className="rounded border border-[var(--bg-border)] px-3 py-2 text-sm"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="rounded bg-[var(--accent)] px-3 py-2 text-sm font-medium text-black"
-              >
-                Save
-              </button>
-            </div>
-          </form>
+    <div className="space-y-6">
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--bg-border)] pb-5">
+        <div>
+          <div className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[var(--accent)]">
+            Site Operations
+          </div>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-50">
+            Site Cameras
+          </h1>
+          <p className="mt-1 max-w-2xl text-sm text-[var(--text-muted)]">
+            Monitor live construction activity across project zones. DEMO
+            streams are labeled explicitly and do not require a physical IP
+            camera.
+          </p>
         </div>
-      ) : null}
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="rounded-md bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-black"
+        >
+          + Add Camera
+        </button>
+      </header>
+
+      {isLoading ? (
+        <div className="grid gap-4 md:grid-cols-2">
+          {Array.from({ length: 2 }).map((_, i) => (
+            <div
+              key={i}
+              className="h-64 animate-pulse rounded-xl bg-[var(--bg-surface)]"
+            />
+          ))}
+        </div>
+      ) : (
+        <CameraGrid
+          projectId={projectId}
+          cameras={cameraPage?.items ?? project?.cameras ?? []}
+          onChanged={() => void refresh()}
+        />
+      )}
+
+      <AddCameraModal
+        projectId={projectId}
+        zones={project?.zones ?? []}
+        open={open}
+        onClose={() => setOpen(false)}
+        onCreated={() => void refresh()}
+      />
     </div>
   );
 }

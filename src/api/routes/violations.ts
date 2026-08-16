@@ -3,6 +3,14 @@ import type { FastifyInstance } from "fastify";
 
 import * as violationsRepo from "@/violations/repository.js";
 
+const violationStatus = z.enum([
+  "OPEN",
+  "REVIEWING",
+  "ACKNOWLEDGED",
+  "DISMISSED",
+  "RESOLVED",
+]);
+
 /**
  * Registers violation list/update routes.
  * @param app - Fastify instance
@@ -14,7 +22,7 @@ export async function registerViolationRoutes(app: FastifyInstance): Promise<voi
       .object({
         cursor: z.string().optional(),
         limit: z.coerce.number().int().positive().optional(),
-        status: z.enum(["OPEN", "ACKNOWLEDGED", "RESOLVED"]).optional(),
+        status: violationStatus.optional(),
         severity: z.enum(["WARNING", "CRITICAL"]).optional(),
         from: z.coerce.date().optional(),
         to: z.coerce.date().optional(),
@@ -31,7 +39,7 @@ export async function registerViolationRoutes(app: FastifyInstance): Promise<voi
       .parse(request.params);
     const body = z
       .object({
-        status: z.enum(["OPEN", "ACKNOWLEDGED", "RESOLVED"]).optional(),
+        status: violationStatus.optional(),
         swoPath: z.string().nullable().optional(),
         resolvedAt: z.coerce.date().nullable().optional(),
       })

@@ -46,14 +46,13 @@ export function FloorPlanCanvas({
   );
 
   const violationZoneIds = useMemo(() => {
-    // Map open violations to zones via description heuristics + active tasks
     return new Set(
       zones
         .filter((z) =>
           violations.some(
             (v) =>
               v.status === "OPEN" &&
-              v.description.toLowerCase().includes(z.name.split(" ")[0]?.toLowerCase() ?? "")
+              v.description.toLowerCase().includes(z.name.toLowerCase())
           )
         )
         .map((z) => z.id)

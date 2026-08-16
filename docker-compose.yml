@@ -23,12 +23,28 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    env_file:
+      - .env
     environment:
       DATABASE_URL: postgresql://${DB_USER:-postgres}:${DB_PASSWORD:-password}@postgres:5432/construction_enforcement
       PORT: 3000
       AUTH_DISABLED: ${AUTH_DISABLED:-true}
       JWT_SECRET: ${JWT_SECRET:-dev-jwt-secret-change-me}
       LOG_LEVEL: ${LOG_LEVEL:-info}
+      ENABLE_CAMERA_SCHEDULER: ${ENABLE_CAMERA_SCHEDULER:-false}
+      TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
+      TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
+      TWILIO_FROM_NUMBER: ${TWILIO_FROM_NUMBER:-}
+      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-}
+      FIREBASE_CLIENT_EMAIL: ${FIREBASE_CLIENT_EMAIL:-}
+      FIREBASE_PRIVATE_KEY: ${FIREBASE_PRIVATE_KEY:-}
+      MODEL_PATH: ${MODEL_PATH:-./models/yolov8n.onnx}
+      CAMERA_POLL_INTERVAL_SEC: ${CAMERA_POLL_INTERVAL_SEC:-1}
+      AI_FRAME_SAMPLE_FPS: ${AI_FRAME_SAMPLE_FPS:-1}
+      MEDIAMTX_HOST: ${MEDIAMTX_HOST:-mediamtx}
+      MEDIAMTX_WEBRTC_PORT: ${MEDIAMTX_WEBRTC_PORT:-8889}
+      MEDIAMTX_HLS_PORT: ${MEDIAMTX_HLS_PORT:-8888}
+      VISION_PROVIDER: ${VISION_PROVIDER:-demo}
     ports:
       - "3000:3000"
     restart: unless-stopped
@@ -48,6 +64,21 @@ services:
       - api
     restart: unless-stopped
 
+  edge:
+    build:
+      context: .
+      dockerfile: src/edge/Dockerfile
+    profiles:
+      - edge
+    env_file:
+      - .env.edge
+    depends_on:
+      - api
+    restart: unless-stopped
+    volumes:
+      - app_data:/app/data
+      - model_data:/app/models
+
   pgadmin:
     image: dpage/pgadmin4:latest
     restart: unless-stopped
@@ -61,6 +92,37 @@ services:
         condition: service_healthy
     profiles:
       - tools
+
+  mediamtx:
+    image: bluenviron/mediamtx:1.9.3
+    profiles:
+      - streaming
+    restart: unless-stopped
+    volumes:
+      - ./deploy/mediamtx/mediamtx.yml:/mediamtx.yml:ro
+    ports:
+      - "8554:8554"
+      - "8888:8888"
+      - "8889:8889"
+      - "9997:9997"
+
+  demo-stream:
+    image: linuxserver/ffmpeg:version-7.0-cli
+    profiles:
+      - streaming
+      - demo-stream
+    depends_on:
+      - mediamtx
+    restart: unless-stopped
+    environment:
+      MEDIAMTX_RTSP_URL: rtsp://mediamtx:8554
+      DEMO_STREAM_PATH: cam-b3
+      DEMO_VIDEO_FILE: /fixtures/demo/site-loop.mp4
+      DEMO_JPEG_FILE: /fixtures/demo/violation-drywall.jpg
+    volumes:
+      - ./fixtures/demo:/fixtures/demo:ro
+      - ./deploy/mediamtx/publish-demo.sh:/publish-demo.sh:ro
+    entrypoint: ["/bin/sh", "/publish-demo.sh"]
 
 volumes:
   postgres_data:

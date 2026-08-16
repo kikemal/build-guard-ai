@@ -34,6 +34,7 @@ async function mapPool<T>(
 
 /**
  * Starts the cron-driven camera polling service with failure backoff.
+ * Sampling rate defaults to 1 FPS via AI_FRAME_SAMPLE_FPS (mapped to poll interval).
  * @param db - Prisma client
  * @param session - ONNX inference session
  * @returns Cron task
@@ -42,7 +43,14 @@ export function startCameraScheduler(
   db: PrismaClient,
   session: ort.InferenceSession
 ): ScheduledTask {
-  const intervalSec = Number(process.env.CAMERA_POLL_INTERVAL_SEC ?? 30);
+  const sampleFps = Number(process.env.AI_FRAME_SAMPLE_FPS ?? 1);
+  const fromFps =
+    Number.isFinite(sampleFps) && sampleFps > 0
+      ? Math.max(1, Math.round(1 / sampleFps))
+      : 1;
+  const intervalSec = Number(
+    process.env.CAMERA_POLL_INTERVAL_SEC ?? String(fromFps)
+  );
   const maxConcurrent = Number(process.env.MAX_CONCURRENT_CAMERAS ?? 4);
   const expression =
     intervalSec >= 60
@@ -63,16 +71,26 @@ export function startCameraScheduler(
             await runPipeline(camera, session, db);
           }, 3);
           recordCameraSuccess(camera.id);
+          await db.camera.update({
+            where: { id: camera.id },
+            data: { status: "ONLINE", lastSeenAt: new Date() },
+          });
         } catch (err) {
           const wentOffline = recordCameraFailure(camera.id);
           console.error(`[camera-scheduler] camera=${camera.id}`, err);
+          await db.camera.update({
+            where: { id: camera.id },
+            data: {
+              status: wentOffline ? "OFFLINE" : "ERROR",
+            },
+          });
           if (wentOffline) {
             console.warn(
               `[camera-scheduler] camera=${camera.id} marked offline after 3 failures`
             );
             await db.camera.update({
               where: { id: camera.id },
-              data: { isActive: false },
+              data: { isActive: false, status: "OFFLINE" },
             });
           }
         }

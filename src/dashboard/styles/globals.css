@@ -1,12 +1,16 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
 :root {
-  --bg-base: #0d0f12;
-  --bg-surface: #161920;
-  --bg-border: #252830;
+  --bg-base: #0b0d11;
+  --bg-surface: #141820;
+  --bg-border: #2a303c;
   --hot-zone: #fbbf24;
   --violation: #ef4444;
   --safe: #22c55e;
   --text-primary: #f1f5f9;
-  --text-muted: #64748b;
+  --text-muted: #7b8497;
   --accent: #f59e0b;
 }
 
@@ -19,7 +23,10 @@ body {
   margin: 0;
   padding: 0;
   min-height: 100%;
-  background: var(--bg-base);
+  background:
+    radial-gradient(1200px 600px at 10% -10%, rgba(245, 158, 11, 0.08), transparent 55%),
+    radial-gradient(900px 500px at 100% 0%, rgba(239, 68, 68, 0.06), transparent 50%),
+    var(--bg-base);
   color: var(--text-primary);
 }
 

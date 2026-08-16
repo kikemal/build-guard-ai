@@ -1,11 +1,9 @@
 import type { PrismaClient, Violation, ViolationSeverity } from "@prisma/client";
 import { startOfDay } from "date-fns";
 
-import { sendViolationPush } from "@/alerts/push.js";
-import { sendViolationSMS } from "@/alerts/sms.js";
+import { notifyViolationRecipients } from "@/alerts/notify.js";
 import { isOnCooldown, startCooldown } from "@/alerts/cooldown.js";
 import { generateSWO } from "@/alerts/swo-generator.js";
-import { emitToProject } from "@/api/websocket.js";
 import { CLASS_TO_TRADE } from "@/vision/model/classes.js";
 import type { Detection } from "@/vision/inference.js";
 
@@ -155,40 +153,26 @@ export async function processViolations(
     }
   }
 
-  const users = await db.projectUser.findMany({
-    where: {
-      projectId: check.projectId,
-      role: { in: ["FOREMAN", "OWNER"] },
-    },
-  });
-  const phones = users.map((u) => u.phone).filter((p): p is string => !!p);
-  const tokens = users.map((u) => u.fcmToken).filter((t): t is string => !!t);
-
   for (const violation of created) {
     const frame = await db.capturedFrame.findUnique({
       where: { id: violation.frameId },
       include: { camera: { include: { zone: true } } },
     });
 
-    emitToProject(check.projectId, "violation:new", {
+    await notifyViolationRecipients(
+      db,
+      check.projectId,
       violation,
-      zone: frame?.camera.zone ?? null,
-      frame: frame
+      frame?.camera.zone ?? null,
+      frame
         ? {
             id: frame.id,
             storagePath: frame.storagePath,
             capturedAt: frame.capturedAt,
             cameraId: frame.cameraId,
           }
-        : null,
-    });
-
-    if (phones.length > 0) {
-      await sendViolationSMS(violation, phones);
-    }
-    if (tokens.length > 0) {
-      await sendViolationPush(violation, tokens);
-    }
+        : null
+    );
   }
 
   startCooldown(check.zoneId);

@@ -3,6 +3,7 @@ import type { FastifyInstance } from "fastify";
 
 import { prisma } from "@/lib/prisma.js";
 import { computeHotZones } from "@/scheduler/hot-zone-engine.js";
+import { getHotZoneSummary } from "@/scheduler/schedule-service.js";
 import * as zonesRepo from "@/zones/repository.js";
 
 /**
@@ -32,5 +33,12 @@ export async function registerHotZoneRoutes(app: FastifyInstance): Promise<void>
     const date = query.date ?? new Date();
     const items = await zonesRepo.listHotZones(id, date);
     return reply.send({ date, items });
+  });
+
+  /** MVP Hot Zone summary: current task + allowed/blocked work */
+  app.get("/projects/:id/hot-zone", async (request, reply) => {
+    const { id } = z.object({ id: z.string().min(1) }).parse(request.params);
+    const summary = await getHotZoneSummary(id, new Date(), prisma);
+    return reply.send(summary);
   });
 }

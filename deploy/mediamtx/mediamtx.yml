@@ -1,0 +1,51 @@
+###############################################
+# MediaMTX — local RTSP → WebRTC / HLS bridge
+###############################################
+# Prefer native Windows: npm run stream:demo
+# Or Docker: docker compose --profile streaming --profile demo-stream up -d
+
+logLevel: info
+logDestinations: [stdout]
+
+api: yes
+apiAddress: :9997
+
+rtsp: yes
+rtspAddress: :8554
+protocols: [tcp]
+
+hls: yes
+hlsAddress: :8888
+hlsAlwaysRemux: yes
+hlsVariant: lowLatency
+hlsSegmentCount: 7
+hlsSegmentDuration: 1s
+hlsPartDuration: 200ms
+
+webrtc: yes
+webrtcAddress: :8889
+webrtcAllowOrigin: "*"
+webrtcICEServers2:
+  - url: stun:stun.l.google.com:19302
+
+authInternalUsers:
+  - user: any
+    pass:
+    permissions:
+      - action: read
+      - action: publish
+      - action: api
+
+paths:
+  cam-b3:
+    source: publisher
+  cam-c2:
+    source: publisher
+  cam1:
+    source: publisher
+  cam2:
+    source: publisher
+  buildguard-camera-01:
+    source: publisher
+  all_others:
+    source: publisher

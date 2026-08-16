@@ -5,8 +5,9 @@ import { resolve } from "node:path";
 
 import { AppError } from "@/lib/errors.js";
 import { prisma } from "@/lib/prisma.js";
-import { extractFrame, testConnection } from "@/camera/frame-extractor.js";
+import { extractFrame } from "@/camera/frame-extractor.js";
 import { storeFrame } from "@/camera/frame-storage.js";
+import { runCameraTest } from "@/api/routes/cameras.js";
 import { loadModel, runInference, annotateImage } from "@/vision/inference.js";
 import {
   checkViolations,
@@ -37,28 +38,35 @@ export async function registerVisionRoutes(app: FastifyInstance): Promise<void> 
       .object({ id: z.string().min(1), cameraId: z.string().min(1) })
       .parse(request.params);
 
-    const cameras = await camerasRepo.listCameras(params.id);
-    if (!cameras.some((c) => c.id === params.cameraId)) {
-      throw new AppError("camera_not_found", "Camera not found", 404);
-    }
+    await camerasRepo.getProjectCamera(params.id, params.cameraId);
 
     const frame = await prisma.capturedFrame.findFirst({
       where: { cameraId: params.cameraId },
       orderBy: { capturedAt: "desc" },
     });
     if (!frame) {
+      // DEMO cameras can still preview the fixture without a prior capture
+      const camera = await camerasRepo.getProjectCamera(
+        params.id,
+        params.cameraId
+      );
+      if (camera.sourceType === "DEMO") {
+        const { loadDemoFrame } = await import("@/camera/frame-extractor.js");
+        const bytes = await loadDemoFrame(camera.rtspUrl);
+        return reply.type("image/jpeg").send(bytes);
+      }
       throw new AppError("frame_not_found", "No captured frames yet", 404);
     }
 
     if (frame.storagePath.startsWith("http")) {
-      return reply.send({ url: frame.storagePath, frame });
+      return reply.send({ url: frame.storagePath, frameId: frame.id });
     }
 
     try {
       const bytes = await readFile(frame.storagePath);
       return reply.type("image/jpeg").send(bytes);
     } catch {
-      return reply.send({ path: frame.storagePath, frame });
+      return reply.send({ path: frame.storagePath, frameId: frame.id });
     }
   });
 
@@ -68,14 +76,12 @@ export async function registerVisionRoutes(app: FastifyInstance): Promise<void> 
       const params = z
         .object({ id: z.string().min(1), cameraId: z.string().min(1) })
         .parse(request.params);
-      const camera = (await camerasRepo.listCameras(params.id)).find(
-        (c) => c.id === params.cameraId
-      );
-      if (!camera) {
-        throw new AppError("camera_not_found", "Camera not found", 404);
-      }
-      const ok = await testConnection(camera.rtspUrl);
-      return reply.send({ ok, cameraId: camera.id });
+      await camerasRepo.getProjectCamera(params.id, params.cameraId);
+      const result = await runCameraTest(params.cameraId);
+      return reply.send({
+        ok: result.connected,
+        ...result,
+      });
     }
   );
 
@@ -85,15 +91,16 @@ export async function registerVisionRoutes(app: FastifyInstance): Promise<void> 
       const params = z
         .object({ id: z.string().min(1), cameraId: z.string().min(1) })
         .parse(request.params);
-      const camera = (await camerasRepo.listCameras(params.id)).find(
-        (c) => c.id === params.cameraId
+      const camera = await camerasRepo.getProjectCamera(
+        params.id,
+        params.cameraId
       );
-      if (!camera) {
-        throw new AppError("camera_not_found", "Camera not found", 404);
-      }
 
       const capturedAt = new Date();
-      const frameBuffer = await extractFrame(camera.rtspUrl);
+      const frameBuffer = await extractFrame(
+        camera.rtspUrl,
+        camera.sourceType
+      );
       const frameStoragePath = await storeFrame(
         camera.projectId,
         camera.id,

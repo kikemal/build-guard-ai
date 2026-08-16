@@ -1,8 +1,10 @@
 import { z } from "zod";
 import type { FastifyInstance } from "fastify";
 
+import { sanitizeCameraForClient } from "@/cameras/camera-dto.js";
 import { resolveOrgId } from "@/lib/org.js";
 import * as projectsRepo from "@/projects/repository.js";
+import { prisma } from "@/lib/prisma.js";
 
 const createSchema = z.object({
   name: z.string().min(1),
@@ -49,7 +51,16 @@ export async function registerProjectRoutes(app: FastifyInstance): Promise<void>
     const { id } = z.object({ id: z.string().min(1) }).parse(request.params);
     const orgId = await resolveOrgId(request);
     const project = await projectsRepo.getProjectById(id, orgId);
-    return reply.send(project);
+    const cameras = await prisma.camera.findMany({
+      where: { projectId: id },
+      include: { zone: { select: { id: true, name: true, floor: true } } },
+      orderBy: { label: "asc" },
+    });
+    const { cameras: _rawCameras, ...rest } = project;
+    return reply.send({
+      ...rest,
+      cameras: cameras.map(sanitizeCameraForClient),
+    });
   });
 
   app.patch("/projects/:id", async (request, reply) => {
